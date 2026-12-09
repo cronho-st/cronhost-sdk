@@ -81,6 +81,29 @@ await cronhost.createSchedule({
 });
 ```
 
+### Response checks
+
+A `200` with `{"status":"error"}` in the body is still a broken job. Add
+`responseChecks` to fail a run on the body or timing, not just the status code:
+
+```typescript
+await cronhost.createSchedule({
+  name: "Nightly sync",
+  cronExpression: "0 2 * * *",
+  timezone: "UTC",
+  endpoint: "https://api.example.com/sync",
+  httpMethod: "POST",
+  responseChecks: [
+    { type: "json_equals", path: "status", value: "ok" },
+    { type: "body_not_contains", value: "rate limit" },
+  ],
+});
+```
+
+Rule types: `body_contains`, `body_not_contains`, `json_equals`, `json_exists`,
+and `max_response_ms`. A failed check is not retried. Free allows 1 check per
+schedule, paid plans 5. Update with `responseChecks: []` to remove them.
+
 ### Keep-alive
 
 A keep-alive pings a URL with `GET` every 10 minutes so an app on a host that

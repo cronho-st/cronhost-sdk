@@ -1,6 +1,6 @@
 {
   "name": "cronhost",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Official TypeScript SDK for Cronhost - schedule HTTP requests with cron expressions",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
