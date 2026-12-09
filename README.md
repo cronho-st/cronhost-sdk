@@ -71,7 +71,7 @@ const cronhost = new Cronhost({
 ```typescript
 await cronhost.createSchedule({
   name: "Sync",
-  cronExpression: "*/5 * * * *",
+  cronExpression: "*/30 * * * *",
   timezone: "UTC",
   endpoint: "https://api.example.com/sync",
   httpMethod: "POST",
