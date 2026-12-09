@@ -81,6 +81,28 @@ await cronhost.createSchedule({
 });
 ```
 
+### Keep-alive
+
+A keep-alive pings a URL with `GET` every 10 minutes so an app on a host that
+sleeps when idle stays awake. Pings don't count toward your execution quota or
+schedule limit; each plan has its own keep-alive limit (Free 3, Hobby 10,
+Starter 25, Pro 50).
+
+- `createKeepAlive({ endpoint, name? })` - Create a keep-alive
+- `getKeepAlives()` - List keep-alives (schedules with `kind: "keepalive"`)
+
+A keep-alive is a schedule, so pause, rename, change the URL, trigger, or delete
+it with the schedule methods. Only `name`, `description`, and `endpoint` can be
+updated.
+
+```typescript
+const keepAlive = await cronhost.createKeepAlive({
+  endpoint: "https://my-app.onrender.com/health",
+});
+```
+
+Only ping apps you own or are allowed to ping. Your host's terms still apply.
+
 ### Job Management
 
 - `getJobs(params)` - List a schedule's jobs. `scheduleId` is required; returns a

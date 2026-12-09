@@ -7,6 +7,10 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 
 export type JobStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
 
+// "keepalive" schedules are fixed GET pings every 10 minutes that don't count
+// toward the execution quota. Create them with createKeepAlive().
+export type ScheduleKind = "job" | "keepalive";
+
 export interface Schedule {
   id: string;
   name: string;
@@ -27,6 +31,14 @@ export interface Schedule {
   // Comma-separated 3-digit codes/ranges (e.g. "200-299,410"). When null the
   // schedule uses the default success rule (status < 400).
   expectedStatusCodes?: string | null;
+  kind: ScheduleKind;
+}
+
+export interface CreateKeepAliveData {
+  // The URL to ping. Use a cheap route such as /health.
+  endpoint: string;
+  // Defaults to "Keep <host> awake".
+  name?: string;
 }
 
 export interface Job {
@@ -347,6 +359,23 @@ export class Cronhost {
         method: "PUT",
         body: JSON.stringify(requestData),
       }
+    );
+    return response.data;
+  }
+
+  // Keep-alives are schedules: pause, rename, change the URL, trigger, or
+  // delete them with the schedule methods.
+  async createKeepAlive(data: CreateKeepAliveData): Promise<Schedule> {
+    const response = await this.request<ApiResponse<Schedule>>(
+      "/keep-alives",
+      { method: "POST", body: JSON.stringify(data) }
+    );
+    return response.data;
+  }
+
+  async getKeepAlives(): Promise<Schedule[]> {
+    const response = await this.request<ApiResponse<Schedule[]>>(
+      "/keep-alives"
     );
     return response.data;
   }
