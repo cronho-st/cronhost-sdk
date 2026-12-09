@@ -11,6 +11,17 @@ export type JobStatus = "PENDING" | "RUNNING" | "SUCCESS" | "FAILED";
 // toward the execution quota. Create them with createKeepAlive().
 export type ScheduleKind = "job" | "keepalive";
 
+// A rule about the response. A run fails if any rule fails, even with a
+// passing status code. Free allows 1 per schedule, paid plans 5.
+export type ResponseCheck =
+  | { type: "body_contains"; value: string }
+  | { type: "body_not_contains"; value: string }
+  // Field path with dots and indexes, e.g. "data.items[0].status". Compared as text.
+  | { type: "json_equals"; path: string; value: string }
+  | { type: "json_exists"; path: string }
+  // Milliseconds, 100-300000.
+  | { type: "max_response_ms"; value: number };
+
 export interface Schedule {
   id: string;
   name: string;
@@ -32,6 +43,12 @@ export interface Schedule {
   // schedule uses the default success rule (status < 400).
   expectedStatusCodes?: string | null;
   kind: ScheduleKind;
+  responseChecks: ResponseCheck[];
+  // "AUTO_FAILING" when a Free schedule was paused after failing every run for 3 days.
+  pausedReason?: "AUTO_FAILING" | null;
+  pausedAtUtc?: Date | null;
+  consecutiveFailures?: number;
+  failingSinceUtc?: Date | null;
 }
 
 export interface CreateKeepAliveData {
@@ -76,6 +93,7 @@ export interface CreateScheduleData {
   // Codes counted as success (e.g. "200-299,410"). Omit or blank for the
   // default rule (status < 400).
   expectedStatusCodes?: string;
+  responseChecks?: ResponseCheck[];
 }
 
 export interface UpdateScheduleData {
@@ -91,6 +109,8 @@ export interface UpdateScheduleData {
   timeoutSeconds?: number;
   // Pass "" to clear back to the default success rule.
   expectedStatusCodes?: string;
+  // Replaces all rules; pass [] to remove them.
+  responseChecks?: ResponseCheck[];
 }
 
 export interface GetJobsParams {
