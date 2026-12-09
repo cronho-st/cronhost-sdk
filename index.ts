@@ -1,7 +1,11 @@
 export interface CronhostConfig {
   apiKey: string;
   baseUrl?: string;
+  // Extra headers sent on every request. They can't replace x-api-key.
+  headers?: Record<string, string>;
 }
+
+export type Plan = "free" | "hobby" | "starter" | "pro";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 
@@ -190,6 +194,59 @@ export interface SetScheduleNotificationData {
   channelIds?: string[];
 }
 
+// Plan limits and what this month has used. A null limit means unlimited.
+export interface Usage {
+  plan: Plan;
+  // Enabled schedules (keep-alives are counted separately).
+  schedules: { current: number; limit: number | null };
+  // Enabled keep-alives.
+  keepAlives: { current: number; limit: number };
+  // Runs this UTC month. periodKey is "YYYY-MM".
+  executions: { used: number; limit: number | null; periodKey: string };
+  // Shortest allowed gap between runs of one schedule.
+  minIntervalMinutes: number;
+  // Response checks allowed on one schedule.
+  responseChecksPerSchedule: number;
+}
+
+// One request sent now, with nothing saved. Same fields as CreateScheduleData.
+export interface TestRequestData {
+  endpoint: string;
+  httpMethod: HttpMethod;
+  body?: string;
+  headers?: Record<string, string>;
+  // Clamped to 1-300 seconds. Defaults to 10.
+  timeoutSeconds?: number;
+  // Codes counted as success (e.g. "200-299,410"). Defaults to status < 400.
+  expectedStatusCodes?: string;
+  // Evaluated against the response; results come back in `checks`.
+  responseChecks?: ResponseCheck[];
+}
+
+export interface ResponseCheckResult {
+  rule: ResponseCheck;
+  passed: boolean;
+  // Why the rule failed. Absent when it passed.
+  reason?: string;
+}
+
+export interface TestRequestResult {
+  // True when this response would count as a successful run: the status
+  // matches and every response check passed.
+  ok: boolean;
+  // Null when no response came back (DNS, TLS, timeout, refused).
+  statusCode: number | null;
+  durationMs: number;
+  // Up to 64 KB of the response body.
+  body: string | null;
+  // True when the body was cut off at 64 KB.
+  truncated: boolean;
+  // Set when no response came back.
+  error: string | null;
+  // Present when the request included responseChecks.
+  checks?: ResponseCheckResult[];
+}
+
 export interface ApiResponse<T> {
   data: T;
   success: boolean;
@@ -239,6 +296,7 @@ export class Cronhost {
         ...options,
         headers: {
           "Content-Type": "application/json",
+          ...this.config.headers,
           "x-api-key": this.config.apiKey,
           ...options.headers,
         },
@@ -425,6 +483,30 @@ export class Cronhost {
         body: JSON.stringify({ enabled }),
       }
     );
+    return response.data;
+  }
+
+  // Sends one request to an endpoint and returns the response without saving
+  // anything. It doesn't count toward your monthly executions.
+  async testRequest(data: TestRequestData): Promise<TestRequestResult> {
+    const requestData = {
+      ...data,
+      headers: data.headers ? JSON.stringify(data.headers) : undefined,
+    };
+
+    const response = await this.request<ApiResponse<TestRequestResult>>(
+      "/test-request",
+      {
+        method: "POST",
+        body: JSON.stringify(requestData),
+      }
+    );
+    return response.data;
+  }
+
+  // Account methods
+  async getUsage(): Promise<Usage> {
+    const response = await this.request<ApiResponse<Usage>>("/usage");
     return response.data;
   }
 
