@@ -42,6 +42,8 @@ console.log(page.jobs, page.total, page.totalPages);
 const cronhost = new Cronhost({
   apiKey: "ch_your_api_key_here",
   // baseUrl defaults to https://cronho.st
+  // headers (optional) are sent on every request, e.g. { "User-Agent": "my-app/1.0" }.
+  // They can't replace the x-api-key header.
 });
 ```
 
@@ -54,6 +56,32 @@ const cronhost = new Cronhost({
 - `deleteSchedule(id)` - Delete a schedule
 - `triggerSchedule(id)` - Manually trigger a schedule; returns the new job's id (string)
 - `toggleSchedule(id, enabled)` - Enable/disable a schedule; returns the updated schedule
+- `testRequest(data)` - Send one request now and get the response back, without saving anything
+
+### Test a request
+
+`testRequest` sends one request with the same fields a schedule uses and returns
+the status, timing, and up to 64 KB of the body. Nothing is saved, and it doesn't
+count toward your monthly executions. Pass `responseChecks` to see how each rule
+would score this response before you save it on a schedule:
+
+```typescript
+const result = await cronhost.testRequest({
+  endpoint: "https://api.example.com/sync",
+  httpMethod: "GET",
+  responseChecks: [{ type: "json_equals", path: "status", value: "ok" }],
+});
+
+console.log(result.statusCode, result.durationMs, result.ok);
+for (const check of result.checks ?? []) {
+  console.log(check.rule.type, check.passed, check.reason);
+}
+```
+
+`timeoutSeconds` defaults to 10 and is clamped to 1-300. `ok` is true when the
+response would count as a successful run. When no response comes back, `error`
+says why and `statusCode` is `null`. The endpoint must be a public URL, and test
+requests are rate limited per account.
 
 ### Execution model
 
@@ -125,6 +153,21 @@ const keepAlive = await cronhost.createKeepAlive({
 ```
 
 Only ping apps you own or are allowed to ping. Your host's terms still apply.
+
+### Usage
+
+`getUsage()` returns your plan, its limits, and what you've used this month. A
+`null` limit means unlimited.
+
+```typescript
+const usage = await cronhost.getUsage();
+
+console.log(usage.plan); // "free" | "hobby" | "starter" | "pro"
+console.log(usage.schedules); // { current, limit }
+console.log(usage.keepAlives); // { current, limit }
+console.log(usage.executions); // { used, limit, periodKey: "YYYY-MM" }
+console.log(usage.minIntervalMinutes, usage.responseChecksPerSchedule);
+```
 
 ### Job Management
 
