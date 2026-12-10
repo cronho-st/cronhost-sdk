@@ -53,6 +53,16 @@ export interface Schedule {
   pausedAtUtc?: Date | null;
   consecutiveFailures?: number;
   failingSinceUtc?: Date | null;
+  /** The latest run. Returned by getSchedules() only; null if it has never run. */
+  lastRun?: LastRun | null;
+}
+
+export interface LastRun {
+  status: "PENDING" | "RUNNING" | "SUCCESS" | "FAILED" | string;
+  statusCode: number | null;
+  atUtc: string | null;
+  /** Why it failed, for example "Check failed: ...". Null when it succeeded. */
+  reason: string | null;
 }
 
 export interface CreateKeepAliveData {
